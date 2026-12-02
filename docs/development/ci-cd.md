@@ -98,18 +98,21 @@ Transitive dependencies that Dependabot cannot bump directly are pinned via the 
 
 **Current overrides and why they exist:**
 
-| Package           | Pinned to | Root cause                                                       |
-| ----------------- | --------- | ---------------------------------------------------------------- |
-| `tmp`             | `0.2.7`   | `@nestjs/cli` devDep (path traversal)                            |
-| `picomatch@2`     | `2.3.2`   | `@angular-devkit` via `@nestjs/cli` (ReDoS)                      |
-| `picomatch@4`     | `4.0.4`   | `@angular-devkit` via `@nestjs/cli` (ReDoS)                      |
-| `lodash`          | `4.18.1`  | `@nestjs/swagger` (prototype pollution)                          |
-| `brace-expansion` | `5.0.9`   | transitive (ReDoS — GHSA-rgw5-rvv9-x895)                         |
-| `fast-uri@3`      | `3.1.6`   | `ajv@8` (major-scoped; see engineering-standards staleness note) |
-| `js-yaml@4`       | `4.3.2`   | transitive (prototype pollution)                                 |
-| `js-yaml@5`       | `5.2.2`   | transitive (prototype pollution)                                 |
-| `postcss@8`       | `8.5.24`  | transitive via the web toolchain                                 |
-| `sharp`           | `0.35.4`  | transitive via the Next.js image pipeline                        |
+| Package                         | Pinned to | Root cause                                                                   |
+| ------------------------------- | --------- | ---------------------------------------------------------------------------- |
+| `tmp`                           | `0.2.7`   | `@nestjs/cli` devDep (path traversal)                                        |
+| `picomatch@2`                   | `2.3.2`   | `@angular-devkit` via `@nestjs/cli` (ReDoS)                                  |
+| `picomatch@4`                   | `4.0.4`   | `@angular-devkit` via `@nestjs/cli` (ReDoS)                                  |
+| `lodash`                        | `4.18.1`  | `@nestjs/swagger` (prototype pollution)                                      |
+| `brace-expansion`               | `5.0.12`  | transitive (ReDoS — GHSA-q2hr-2g5m-vwhr)                                     |
+| `fast-uri@3`                    | `3.1.9`   | `ajv@8` (major-scoped; see engineering-standards staleness note)             |
+| `postcss@8`                     | `8.5.24`  | transitive via the web toolchain                                             |
+| `sharp`                         | `0.35.5`  | transitive via the Next.js image pipeline (GHSA-wq5f-xc86-pv6w)              |
+| `source-map-js`                 | `1.2.2`   | `@tailwindcss/node` (GHSA-68fv-2mgg-jv7q)                                    |
+| `eslint-plugin-jsx-a11y.eslint` | `$eslint` | peer-range override — plugin compatible with eslint 10, peer not yet widened |
+| `eslint-plugin-react.eslint`    | `$eslint` | peer-range override — plugin compatible with eslint 10, peer not yet widened |
+
+`js-yaml` is deliberately **not** overridden. Its only 5.x consumer, `@nestjs/swagger`, pins an exact patched version itself, and the 4.x consumers resolve to the newest 4.x on their own ranges. The old `js-yaml@5: 5.2.2` pin had gone stale below swagger's own pin (GHSA-r3ph-w7gj-g6xm) and was removed.
 
 **Maintenance rule:** when a HIGH-severity transitive finding appears:
 
@@ -117,6 +120,7 @@ Transitive dependencies that Dependabot cannot bump directly are pinned via the 
 2. Run `npm install` to regenerate the lockfile.
 3. If the override doesn't propagate (workspace-nested exact pin), patch the lockfile entry directly.
 4. When the direct dependency ships a clean upgrade via Dependabot, remove the override and any lockfile patch at that point.
+5. After removing a major-scoped override, run `npm ls <package>` and look for `invalid`. A sibling override for another major (e.g. `js-yaml@4` alongside `js-yaml@5`) can make npm dedupe the consumer onto the overridden copy of the wrong major, and `npm install` will keep that invalid placement. Remove the sibling too if it is redundant, or restore the nested lockfile entry at the consumer's version, then confirm with `npm ci`.
 
 Trivy runs separately per image in Stage 5 with two passes: blocking on fixable CRITICAL, SARIF report for CRITICAL+HIGH.
 
